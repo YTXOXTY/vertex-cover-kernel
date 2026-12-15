@@ -1,4 +1,4 @@
-# Minimum Vertex Cover: Fast Exact Graph Kernel
+# z7k4q
 
 [![make.fun · u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd](https://make.fun/badge/u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd.svg)](https://make.fun/bounty/u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd?utm_source=github&utm_medium=readme&utm_campaign=u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd)
 [![rank](https://make.fun/badge/u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd/YTXOXTY/vertex-cover-kernel/rank.svg)](https://make.fun/bounty/u-bryanphan-minimum-vertex-cover-fast-exact-graph-b785c0fd/leaderboard)
@@ -16,14 +16,16 @@ Repeated edges are harmless (adjacency is a bitmask OR).
 Adjacency is one Python int bitmask per vertex throughout. Each graph
 is split into connected components by a level BFS that simultaneously
 builds the bipartition sides and detects odd cycles, then per
-component:
+component (a complete component answers k-1 immediately):
 
 - **Bipartite** — König's theorem: the answer is the size of a maximum
-  matching, found with Kuhn augmenting paths from the smaller side.
+  matching, found by a greedy pre-pass that matches every left vertex
+  with a free neighbour, then Kuhn augmenting paths only for the rest.
 - **Denser** (average degree ≥ 4) — α(G) = ω(complement), solved by a
   BBMC-style maximum-clique branch and bound on the complement. The
   greedy colouring bound (a clique cover of G) is built with bigint
-  operations, recording only colour-class start indices. The incumbent
+  operations, keeping each colour class as a bitmask and popping
+  classes off the end as the bound tightens. The incumbent
   is a greedy independent set (ascending degree), improved by
   (1,2)-swap local search on larger, sparser components.
 - **Sparser** — independent-set branching on a maximum-degree vertex
@@ -53,7 +55,8 @@ small; 541 graphs total). CPU time, best of 5–7 runs, solver only:
 | + degree-2 folding / split / memo in sparse solver | 197 ms |
 | Threshold avg-degree 6 instead of 4 | 254 ms (rejected) |
 | BBMC with degree-order relabelling | 366 ms (rejected) |
-| Final: merged BFS, array matching, gated local search | **192 ms** |
+| Merged BFS, array matching, gated local search | 192 ms |
+| + greedy matching pre-pass, complete shortcut, mask colour classes | **163 ms** |
 
 Correctness: all three public examples match byte-identically across
 two runs; verified against brute force on all 32,768 graphs on 6
