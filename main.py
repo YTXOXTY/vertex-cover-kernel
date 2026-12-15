@@ -73,7 +73,10 @@ def solve_component(n, comp, side, bipartite, adj):
         verts.append(b.bit_length() - 1)
         q ^= b
     degs = [(adj[v] & comp).bit_count() for v in verts]
-    if sum(degs) >= 4 * k:
+    deg_sum = sum(degs)
+    if deg_sum == k * (k - 1):
+        return k - 1
+    if deg_sum >= 4 * k:
         return k - bbmc_alpha(n, comp, verts, degs, adj)
     return k - mis_alpha(comp, adj)
 
@@ -103,13 +106,27 @@ def matching_size(n, side, adj):
         return False
 
     size = 0
+    unmatched = []
     q = left
     while q:
         b = q & -q
-        stamp += 1
-        if augment(b.bit_length() - 1):
-            size += 1
+        u = b.bit_length() - 1
         q ^= b
+        nb = adj[u] & right
+        while nb:
+            bb = nb & -nb
+            w = bb.bit_length() - 1
+            nb ^= bb
+            if match_r[w] < 0:
+                match_r[w] = u
+                size += 1
+                break
+        else:
+            unmatched.append(u)
+    for u in unmatched:
+        stamp += 1
+        if augment(u):
+            size += 1
     return size
 
 
@@ -181,36 +198,38 @@ def bbmc_alpha(n, comp, verts, degs, adj):
     best = incumbent(comp, verts, degs, adj,
                      improve=(k >= 28 and sum(degs) <= 12 * k))
 
-    def expand(rsize, p):
+    def expand(rsize, p, ca=comp_adj):
         nonlocal best
-        order = []
-        starts = []           # starts[c-1] = first index of colour c
-        append = order.append
-        colour = 0
+        classes = []
+        append = classes.append
         rest = p
         while rest:
-            starts.append(len(order))
-            colour += 1
+            cls = 0
             q = rest
+            while q:
+                v = q.bit_length() - 1
+                b = BIT[v]
+                cls |= b
+                rest ^= b
+                q &= ~(b | ca[v])
+            append(cls)
+        bound = len(classes)
+        while classes:
+            cls = classes.pop()
+            if rsize + bound <= best:
+                return
+            q = cls
             while q:
                 b = q & -q
                 v = b.bit_length() - 1
-                append(v)
-                rest ^= b
-                q &= ~(b | comp_adj[v])
-        bound = colour
-        for i in range(len(order) - 1, -1, -1):
-            while bound > 1 and i < starts[bound - 1]:
-                bound -= 1
-            if rsize + bound <= best:
-                return
-            v = order[i]
-            new_p = p & comp_adj[v]
-            if new_p:
-                expand(rsize + 1, new_p)
-            elif rsize + 1 > best:
-                best = rsize + 1
-            p &= ~BIT[v]
+                q ^= b
+                new_p = p & ca[v]
+                if new_p:
+                    expand(rsize + 1, new_p)
+                elif rsize + 1 > best:
+                    best = rsize + 1
+                p &= ~b
+            bound -= 1
 
     expand(0, comp)
     return best
